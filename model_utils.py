@@ -1,3 +1,4 @@
+
 """
 Model utilities for eye detection and diabetic retinopathy prediction
 """
@@ -198,4 +199,3 @@ def detect_eyes_opencv(image_array):
         eye_regions.append(eye_region)
     
     return eye_regions
-

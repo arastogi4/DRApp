@@ -1,3 +1,4 @@
+
 #!/usr/bin/env python3
 """
 Quick Start Script for Diabetic Retinopathy Detection
@@ -106,4 +107,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

@@ -1,3 +1,4 @@
+
 """
 Split Diabetic Retinopathy Dataset into Train/Validation/Test Sets
 Uses stratified sampling to ensure balanced class distribution
@@ -121,4 +122,3 @@ print("\nYou can now use these CSV files in your training script:")
 print("  df_train = pd.read_csv('train_labels.csv')")
 print("  df_val = pd.read_csv('validation_labels.csv')")
 print("  df_test = pd.read_csv('test_labels.csv')")
-

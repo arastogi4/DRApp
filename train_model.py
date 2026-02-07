@@ -1,54 +1,47 @@
+
 """
-Training script for Diabetic Retinopathy Detection using EfficientNet-B0
+Test the Trained Diabetic Retinopathy Model
+Evaluates model performance on the test set and generates detailed metrics
 """
 import torch
 import torch.nn as nn
 from torch.utils.data import Dataset, DataLoader
 from torchvision import models, transforms
 from PIL import Image
-import glob
+import pandas as pd
+import numpy as np
 import os
 from tqdm import tqdm
-import pandas as pd
+from sklearn.metrics import (
+    accuracy_score, 
+    precision_recall_fscore_support,
+    confusion_matrix,
+    classification_report,
+    cohen_kappa_score
+)
+import matplotlib.pyplot as plt
+import seaborn as sns
 
 class DRDataset(Dataset):
     """Dataset for Diabetic Retinopathy images"""
     def __init__(self, image_dir, labels_csv, transform=None):
-        """
-        Args:
-            image_dir: Directory containing .jpeg images
-            labels_csv: CSV file with columns 'image' and 'level'
-            transform: Optional transform to apply to images
-        """
         self.image_dir = image_dir
         self.transform = transform
         
         # Load labels from CSV
         self.labels_df = pd.read_csv(labels_csv)
-        print(f"Loaded {len(self.labels_df)} labels from {labels_csv}")
-        
-        # Create a mapping from image name to label
         self.labels_dict = dict(zip(self.labels_df['image'], self.labels_df['level']))
-        
-        # Get list of images that have labels
         self.image_names = list(self.labels_dict.keys())
         
         # Verify images exist
-        missing_count = 0
         valid_images = []
         for img_name in self.image_names:
             img_path = os.path.join(image_dir, f"{img_name}.jpeg")
             if os.path.exists(img_path):
                 valid_images.append(img_name)
-            else:
-                missing_count += 1
         
         self.image_names = valid_images
-        
-        if missing_count > 0:
-            print(f"⚠ Warning: {missing_count} images from CSV not found in {image_dir}")
-        
-        print(f"✓ Dataset ready with {len(self.image_names)} images")
+        print(f"✓ Loaded {len(self.image_names)} test images")
     
     def __len__(self):
         return len(self.image_names)
@@ -57,202 +50,250 @@ class DRDataset(Dataset):
         img_name = self.image_names[idx]
         img_path = os.path.join(self.image_dir, f"{img_name}.jpeg")
         
-        # Load image
         image = Image.open(img_path).convert('RGB')
-        
-        # Get label
         label = self.labels_dict[img_name]
         
-        # Apply transforms
         if self.transform:
             image = self.transform(image)
         
-        return image, label
+        return image, label, img_name
 
-def create_model(num_classes=5, pretrained=True):
-    """Create EfficientNet-B0 model for DR classification"""
-    model = models.efficientnet_b0(pretrained=pretrained)
+def load_model(model_path='best_dr_model.pth'):
+    """Load the trained model"""
+    print(f"\n🤖 Loading model from {model_path}...")
     
-    # Modify the classifier for 5 DR severity levels
+    model = models.efficientnet_b0(pretrained=False)
     in_features = model.classifier[1].in_features
-    model.classifier[1] = nn.Linear(in_features, num_classes)
+    model.classifier[1] = nn.Linear(in_features, 5)
+    
+    # Load weights
+    if not os.path.exists(model_path):
+        print(f"❌ Error: Model file not found: {model_path}")
+        print("Please train the model first using: python train_model.py")
+        return None
+    
+    model.load_state_dict(torch.load(model_path, map_location='cpu'))
+    model.eval()
+    print("✓ Model loaded successfully")
     
     return model
 
-def train_model(image_dir, train_csv, val_csv=None, epochs=10, batch_size=16, learning_rate=0.001):
-    """
-    Train the DR detection model
+def test_model(model, test_loader, device):
+    """Test the model and collect predictions"""
+    print("\n🔍 Running model evaluation...")
     
-    Args:
-        image_dir: Directory containing the .jpeg images
-        train_csv: Path to training labels CSV
-        val_csv: Path to validation labels CSV (optional)
-        epochs: Number of training epochs
-        batch_size: Batch size for training
-        learning_rate: Learning rate for optimizer
-    """
+    all_preds = []
+    all_labels = []
+    all_probs = []
+    all_images = []
     
-    # Data transforms with augmentation
-    train_transform = transforms.Compose([
-        transforms.Resize((224, 224)),
-        transforms.RandomHorizontalFlip(),
-        transforms.RandomRotation(15),
-        transforms.ColorJitter(brightness=0.2, contrast=0.2),
-        transforms.ToTensor(),
-        transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])
-    ])
-    
-    val_transform = transforms.Compose([
-        transforms.Resize((224, 224)),
-        transforms.ToTensor(),
-        transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])
-    ])
-    
-    # Create datasets
-    print("\n📚 Creating datasets...")
-    train_dataset = DRDataset(image_dir, train_csv, transform=train_transform)
-    train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, num_workers=2)
-    
-    val_loader = None
-    if val_csv:
-        val_dataset = DRDataset(image_dir, val_csv, transform=val_transform)
-        val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False, num_workers=2)
-    
-    # Setup model, loss, optimizer
-    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-    print(f"Using device: {device}")
-    
-    model = create_model(num_classes=5, pretrained=True)
-    model = model.to(device)
-    
-    criterion = nn.CrossEntropyLoss()
-    optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
-    scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode='min', patience=2)
-    
-    # Training loop
-    best_val_loss = float('inf')
-    
-    for epoch in range(epochs):
-        # Training phase
-        model.train()
-        train_loss = 0.0
-        train_correct = 0
-        train_total = 0
-        
-        pbar = tqdm(train_loader, desc=f'Epoch {epoch+1}/{epochs} [Train]')
-        for images, labels in pbar:
-            images, labels = images.to(device), labels.to(device)
-            
-            optimizer.zero_grad()
+    model.eval()
+    with torch.no_grad():
+        for images, labels, img_names in tqdm(test_loader, desc="Testing"):
+            images = images.to(device)
             outputs = model(images)
-            loss = criterion(outputs, labels)
-            loss.backward()
-            optimizer.step()
             
-            train_loss += loss.item()
-            _, predicted = torch.max(outputs.data, 1)
-            train_total += labels.size(0)
-            train_correct += (predicted == labels).sum().item()
+            # Get probabilities and predictions
+            probs = torch.nn.functional.softmax(outputs, dim=1)
+            _, preds = torch.max(outputs, 1)
             
-            pbar.set_postfix({
-                'loss': f'{loss.item():.4f}',
-                'acc': f'{100 * train_correct / train_total:.2f}%'
-            })
-        
-        avg_train_loss = train_loss / len(train_loader)
-        train_accuracy = 100 * train_correct / train_total
-        
-        print(f'Epoch {epoch+1} - Train Loss: {avg_train_loss:.4f}, Train Acc: {train_accuracy:.2f}%')
-        
-        # Validation phase
-        if val_loader:
-            model.eval()
-            val_loss = 0.0
-            val_correct = 0
-            val_total = 0
-            
-            with torch.no_grad():
-                for images, labels in tqdm(val_loader, desc=f'Epoch {epoch+1}/{epochs} [Val]'):
-                    images, labels = images.to(device), labels.to(device)
-                    outputs = model(images)
-                    loss = criterion(outputs, labels)
-                    
-                    val_loss += loss.item()
-                    _, predicted = torch.max(outputs.data, 1)
-                    val_total += labels.size(0)
-                    val_correct += (predicted == labels).sum().item()
-            
-            avg_val_loss = val_loss / len(val_loader)
-            val_accuracy = 100 * val_correct / val_total
-            
-            print(f'Epoch {epoch+1} - Val Loss: {avg_val_loss:.4f}, Val Acc: {val_accuracy:.2f}%')
-            
-            scheduler.step(avg_val_loss)
-            
-            # Save best model
-            if avg_val_loss < best_val_loss:
-                best_val_loss = avg_val_loss
-                torch.save(model.state_dict(), 'best_dr_model.pth')
-                print('✓ Best model saved!')
+            all_preds.extend(preds.cpu().numpy())
+            all_labels.extend(labels.numpy())
+            all_probs.extend(probs.cpu().numpy())
+            all_images.extend(img_names)
     
-    # Save final model
-    torch.save(model.state_dict(), 'final_dr_model.pth')
-    print('Training complete! Model saved.')
-    
-    return model
+    return np.array(all_preds), np.array(all_labels), np.array(all_probs), all_images
 
-if __name__ == '__main__':
-    """
-    Example usage - UPDATE THESE PATHS to match your setup:
+def calculate_metrics(y_true, y_pred, y_probs):
+    """Calculate comprehensive evaluation metrics"""
+    print("\n📊 Calculating metrics...")
     
-    1. image_dir: Directory containing all your .jpeg retinal images
-    2. train_csv: Path to train_labels.csv (from split_dataset.py)
-    3. val_csv: Path to validation_labels.csv (from split_dataset.py)
-    """
+    # Overall accuracy
+    accuracy = accuracy_score(y_true, y_pred)
+    
+    # Per-class metrics
+    precision, recall, f1, support = precision_recall_fscore_support(
+        y_true, y_pred, average=None, labels=[0, 1, 2, 3, 4]
+    )
+    
+    # Weighted averages
+    precision_weighted, recall_weighted, f1_weighted, _ = precision_recall_fscore_support(
+        y_true, y_pred, average='weighted'
+    )
+    
+    # Quadratic Weighted Kappa (important for DR)
+    kappa = cohen_kappa_score(y_true, y_pred, weights='quadratic')
+    
+    # Confusion matrix
+    cm = confusion_matrix(y_true, y_pred)
+    
+    return {
+        'accuracy': accuracy,
+        'precision_per_class': precision,
+        'recall_per_class': recall,
+        'f1_per_class': f1,
+        'support_per_class': support,
+        'precision_weighted': precision_weighted,
+        'recall_weighted': recall_weighted,
+        'f1_weighted': f1_weighted,
+        'kappa': kappa,
+        'confusion_matrix': cm
+    }
+
+def print_results(metrics):
+    """Print evaluation results in a nice format"""
+    dr_levels = ["No DR", "Mild", "Moderate", "Severe", "Proliferative"]
+    
+    print("\n" + "=" * 70)
+    print("  MODEL EVALUATION RESULTS")
+    print("=" * 70)
+    
+    print(f"\n📈 Overall Metrics:")
+    print(f"   Accuracy:          {metrics['accuracy']*100:.2f}%")
+    print(f"   Weighted F1-Score: {metrics['f1_weighted']:.4f}")
+    print(f"   Weighted Precision:{metrics['precision_weighted']:.4f}")
+    print(f"   Weighted Recall:   {metrics['recall_weighted']:.4f}")
+    print(f"   Quadratic Kappa:   {metrics['kappa']:.4f}")
+    
+    print(f"\n📊 Per-Class Performance:")
+    print(f"{'Class':<15} {'Precision':<12} {'Recall':<12} {'F1-Score':<12} {'Support':<10}")
+    print("-" * 70)
+    
+    for i, level in enumerate(dr_levels):
+        print(f"{level:<15} {metrics['precision_per_class'][i]:<12.4f} "
+              f"{metrics['recall_per_class'][i]:<12.4f} "
+              f"{metrics['f1_per_class'][i]:<12.4f} "
+              f"{metrics['support_per_class'][i]:<10.0f}")
+    
+    print("=" * 70)
+
+def plot_confusion_matrix(cm, save_path='confusion_matrix.png'):
+    """Plot and save confusion matrix"""
+    print(f"\n📊 Generating confusion matrix plot...")
+    
+    dr_levels = ["No DR", "Mild", "Moderate", "Severe", "Prolif."]
+    
+    plt.figure(figsize=(10, 8))
+    sns.heatmap(cm, annot=True, fmt='d', cmap='Blues', 
+                xticklabels=dr_levels, yticklabels=dr_levels,
+                cbar_kws={'label': 'Number of Samples'})
+    plt.title('Confusion Matrix - Diabetic Retinopathy Classification', 
+              fontsize=14, fontweight='bold')
+    plt.ylabel('True Label', fontsize=12)
+    plt.xlabel('Predicted Label', fontsize=12)
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=300, bbox_inches='tight')
+    print(f"✓ Saved confusion matrix to: {save_path}")
+    plt.close()
+
+def save_predictions(images, y_true, y_pred, y_probs, save_path='test_predictions.csv'):
+    """Save detailed predictions to CSV"""
+    print(f"\n💾 Saving predictions...")
+    
+    dr_levels = ["No DR", "Mild", "Moderate", "Severe", "Proliferative"]
+    
+    results = []
+    for i in range(len(images)):
+        row = {
+            'image': images[i],
+            'true_label': y_true[i],
+            'true_class': dr_levels[y_true[i]],
+            'predicted_label': y_pred[i],
+            'predicted_class': dr_levels[y_pred[i]],
+            'correct': y_true[i] == y_pred[i],
+            'confidence': y_probs[i][y_pred[i]] * 100
+        }
+        
+        # Add probabilities for each class
+        for j, level in enumerate(dr_levels):
+            row[f'prob_{level}'] = y_probs[i][j] * 100
+        
+        results.append(row)
+    
+    df = pd.DataFrame(results)
+    df.to_csv(save_path, index=False)
+    print(f"✓ Saved predictions to: {save_path}")
+    
+    # Print some examples
+    print("\n🔍 Sample Predictions:")
+    print(df.head(10).to_string(index=False))
+    
+    # Print misclassifications
+    misclassified = df[df['correct'] == False]
+    if len(misclassified) > 0:
+        print(f"\n⚠️  Misclassified samples: {len(misclassified)} out of {len(df)} ({len(misclassified)/len(df)*100:.2f}%)")
+        print("\nTop 5 Misclassifications:")
+        print(misclassified.head()[['image', 'true_class', 'predicted_class', 'confidence']].to_string(index=False))
+
+def main():
+    """Main testing function"""
+    print("=" * 70)
+    print("  DIABETIC RETINOPATHY MODEL TESTING")
+    print("=" * 70)
     
     # === CONFIGURE THESE PATHS ===
     image_dir = 'D:\\Experiments with Deep Learning\\DR Kaggle\\train\\train\\resized_train'
-    train_csv = 'train_labels.csv'
-    val_csv = 'validation_labels.csv'
+    test_csv = 'test_labels.csv'
+    model_path = 'best_dr_model.pth'
     
-    # Verify files exist
-    import os
+    # Verify paths
     if not os.path.exists(image_dir):
-        print(f"❌ Error: Image directory not found: {image_dir}")
+        print(f"\n❌ Error: Image directory not found: {image_dir}")
         print("Please update the 'image_dir' path in this script")
-        exit(1)
+        return
     
-    if not os.path.exists(train_csv):
-        print(f"❌ Error: Training CSV not found: {train_csv}")
-        print("Run 'python split_dataset.py' first to create the split CSV files")
-        exit(1)
+    if not os.path.exists(test_csv):
+        print(f"\n❌ Error: Test CSV not found: {test_csv}")
+        print("Run 'python split_dataset.py' first to create test_labels.csv")
+        return
     
-    print("=" * 60)
-    print("  DIABETIC RETINOPATHY MODEL TRAINING")
-    print("=" * 60)
     print(f"\n📂 Image directory: {image_dir}")
-    print(f"📊 Training CSV: {train_csv}")
-    print(f"📊 Validation CSV: {val_csv}")
-    print()
+    print(f"📊 Test CSV: {test_csv}")
+    print(f"🤖 Model: {model_path}")
     
-    # Train the model
-    model = train_model(
-        image_dir=image_dir,
-        train_csv=train_csv,
-        val_csv=val_csv,
-        epochs=15,
-        batch_size=16,
-        learning_rate=0.001
-    )
+    # Setup device
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    print(f"🖥️  Device: {device}")
     
-    print("\n" + "=" * 60)
-    print("✅ TRAINING COMPLETE!")
-    print("=" * 60)
-    print("\nModel files saved:")
-    print("  - best_dr_model.pth (best validation performance)")
-    print("  - final_dr_model.pth (final epoch)")
-    print("\nNext steps:")
-    print("  1. Run 'python app.py' to start the web server")
-    print("  2. Open http://localhost:8000 in your browser")
-    print("  3. Upload face/eye images to test predictions!")
+    # Load model
+    model = load_model(model_path)
+    if model is None:
+        return
+    model = model.to(device)
+    
+    # Prepare test dataset
+    test_transform = transforms.Compose([
+        transforms.Resize((224, 224)),
+        transforms.ToTensor(),
+        transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])
+    ])
+    
+    test_dataset = DRDataset(image_dir, test_csv, transform=test_transform)
+    test_loader = DataLoader(test_dataset, batch_size=32, shuffle=False, num_workers=2)
+    
+    # Run testing
+    y_pred, y_true, y_probs, images = test_model(model, test_loader, device)
+    
+    # Calculate metrics
+    metrics = calculate_metrics(y_true, y_pred, y_probs)
+    
+    # Print results
+    print_results(metrics)
+    
+    # Generate confusion matrix
+    plot_confusion_matrix(metrics['confusion_matrix'], 'confusion_matrix.png')
+    
+    # Save predictions
+    save_predictions(images, y_true, y_pred, y_probs, 'test_predictions.csv')
+    
+    print("\n" + "=" * 70)
+    print("✅ TESTING COMPLETE!")
+    print("=" * 70)
+    print("\nGenerated files:")
+    print("  📊 confusion_matrix.png - Visual confusion matrix")
+    print("  📄 test_predictions.csv - Detailed predictions for each image")
+    print("\n💡 Tip: Review misclassified samples to improve your model")
     print()
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analysis Results - Ocular Risk Indicator</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="logo">
+                <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+                <h1>Ocular Risk Indicator</h1>
+            </div>
+        </header>
+
+        <!-- Results Content -->
+        <main class="results-content">
+            <!-- Back Button -->
+            <a href="/" class="back-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <line x1="19" y1="12" x2="5" y2="12"></line>
+                    <polyline points="12 19 5 12 12 5"></polyline>
+                </svg>
+                New Analysis
+            </a>
+
+            <!-- Analysis Result Card -->
+            <div class="result-card" id="resultCard">
+                <div class="result-header">
+                    <h2>Analysis Complete</h2>
+                    <div class="detection-info" id="detectionInfo">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                            <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                        <span id="eyesDetected">Processing...</span>
+                    </div>
+                </div>
+
+                <!-- Risk Level Display -->
+                <div class="risk-display" id="riskDisplay">
+                    <div class="risk-badge" id="riskBadge">
+                        <div class="risk-icon" id="riskIcon"></div>
+                        <h3 class="risk-level" id="riskLevel">Loading...</h3>
+                        <p class="confidence" id="confidence">Analyzing...</p>
+                    </div>
+                </div>
+
+                <!-- Probability Breakdown -->
+                <div class="probability-section">
+                    <h3>Detailed Probability Breakdown</h3>
+                    <div class="probability-bars" id="probabilityBars">
+                        <!-- Will be populated by JavaScript -->
+                    </div>
+                </div>
+
+                <!-- What This Means Section -->
+                <div class="meaning-section" id="meaningSection">
+                    <h3>What This Means</h3>
+                    <p id="meaningText">Loading...</p>
+                </div>
+
+                <!-- Precautions Section -->
+                <div class="precautions-section" id="precautionsSection">
+                    <h3>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                        </svg>
+                        Recommended Precautions
+                    </h3>
+                    <div class="precautions-list" id="precautionsList">
+                        <!-- Will be populated by JavaScript -->
+                    </div>
+                </div>
+
+                <!-- Next Steps Section -->
+                <div class="next-steps-section">
+                    <h3>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <polyline points="12 16 16 12 12 8"></polyline>
+                            <line x1="8" y1="12" x2="16" y2="12"></line>
+                        </svg>
+                        Next Steps
+                    </h3>
+                    <div class="next-steps-list" id="nextStepsList">
+                        <!-- Will be populated by JavaScript -->
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="action-buttons">
+                    <button class="btn-secondary" onclick="window.print()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                            <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                            <rect x="6" y="14" width="12" height="8"></rect>
+                        </svg>
+                        Print Report
+                    </button>
+                    <a href="/" class="btn-primary">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17 8 12 3 7 8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                        Analyze Another Image
+                    </a>
+                </div>
+            </div>
+
+            <!-- Emergency Warning (if needed) -->
+            <div class="emergency-warning" id="emergencyWarning" style="display: none;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                    <line x1="12" y1="9" x2="12" y2="13"></line>
+                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+                <div>
+                    <h4>Immediate Attention Recommended</h4>
+                    <p>Your results indicate a higher risk level. Please consult with an ophthalmologist or healthcare provider as soon as possible.</p>
+                </div>
+            </div>
+        </main>
+
+        <!-- Disclaimer -->
+        <div class="disclaimer">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+            <p><strong>Important:</strong> This is a screening tool and not a medical diagnosis. 
+            Always consult with a qualified healthcare professional for proper medical advice, 
+            diagnosis, and treatment. Regular eye examinations by an ophthalmologist are essential 
+            for anyone with diabetes or at risk of diabetic retinopathy.</p>
+        </div>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>&copy; 2024 Ocular Risk Indicator. Powered by AI for Healthcare.</p>
+        </footer>
+    </div>
+
+    <script>
+        // Get result data from URL parameters or sessionStorage
+        function getResultData() {
+            // Try to get from sessionStorage first
+            const storedData = sessionStorage.getItem('analysisResult');
+            if (storedData) {
+                return JSON.parse(storedData);
+            }
+            
+            // If no data, redirect to home
+            window.location.href = '/';
+            return null;
+        }
+
+        // Display results
+        function displayResults() {
+            const data = getResultData();
+            if (!data) return;
+
+            // Update detection info
+            document.getElementById('eyesDetected').textContent = 
+                `${data.eyes_detected} eye${data.eyes_detected !== 1 ? 's' : ''} detected`;
+
+            // Update risk level with appropriate styling
+            const riskLevel = data.level;
+            const riskCard = document.getElementById('resultCard');
+            const riskBadge = document.getElementById('riskBadge');
+            const riskIcon = document.getElementById('riskIcon');
+            
+            document.getElementById('riskLevel').textContent = riskLevel;
+            document.getElementById('confidence').textContent = `Confidence: ${data.confidence}`;
+
+            // Apply color scheme based on risk level
+            const riskStyles = {
+                'No DR': { 
+                    class: 'no-risk', 
+                    icon: '✓',
+                    color: '#10b981'
+                },
+                'Mild': { 
+                    class: 'mild-risk', 
+                    icon: '!',
+                    color: '#f59e0b'
+                },
+                'Moderate': { 
+                    class: 'moderate-risk', 
+                    icon: '⚠',
+                    color: '#f97316'
+                },
+                'Severe': { 
+                    class: 'severe-risk', 
+                    icon: '⚠',
+                    color: '#ef4444'
+                },
+                'Proliferative DR': { 
+                    class: 'proliferative-risk', 
+                    icon: '⚠',
+                    color: '#dc2626'
+                }
+            };
+
+            const style = riskStyles[riskLevel] || riskStyles['No DR'];
+            riskCard.className = `result-card ${style.class}`;
+            riskIcon.textContent = style.icon;
+
+            // Display probability bars
+            displayProbabilities(data.probabilities);
+
+            // Display meaning and precautions
+            displayMeaning(riskLevel);
+            displayPrecautions(riskLevel);
+            displayNextSteps(riskLevel);
+
+            // Show emergency warning for severe cases
+            if (riskLevel === 'Severe' || riskLevel === 'Proliferative DR') {
+                document.getElementById('emergencyWarning').style.display = 'flex';
+            }
+        }
+
+        function displayProbabilities(probabilities) {
+            const container = document.getElementById('probabilityBars');
+            container.innerHTML = '';
+
+            Object.entries(probabilities).forEach(([level, prob]) => {
+                const percentage = parseFloat(prob);
+                const bar = document.createElement('div');
+                bar.className = 'probability-bar';
+                bar.innerHTML = `
+                    <div class="prob-label">
+                        <span>${level}</span>
+                        <span class="prob-value">${prob}</span>
+                    </div>
+                    <div class="prob-track">
+                        <div class="prob-fill" style="width: ${percentage}%"></div>
+                    </div>
+                `;
+                container.appendChild(bar);
+            });
+        }
+
+        function displayMeaning(riskLevel) {
+            const meanings = {
+                'No DR': 'Great news! No signs of diabetic retinopathy were detected in your eye scan. This means your retinal blood vessels appear healthy with no visible damage from diabetes at this time.',
+                
+                'Mild': 'Mild diabetic retinopathy has been detected. This is an early stage where small areas of balloon-like swelling (microaneurysms) occur in the retina\'s tiny blood vessels. While this is manageable, it requires monitoring.',
+                
+                'Moderate': 'Moderate diabetic retinopathy indicates that some blood vessels that nourish the retina are blocked. This can lead to reduced blood flow to the retina and requires medical attention.',
+                
+                'Severe': 'Severe non-proliferative diabetic retinopathy means many more blood vessels are blocked, depriving several areas of the retina of their blood supply. This stage requires immediate medical intervention to prevent progression.',
+                
+                'Proliferative DR': 'Proliferative diabetic retinopathy is the most advanced stage, where the retina starts growing new blood vessels. These fragile vessels can leak and cause serious vision problems. Immediate medical care is essential.'
+            };
+
+            document.getElementById('meaningText').textContent = meanings[riskLevel] || meanings['No DR'];
+        }
+
+        function displayPrecautions(riskLevel) {
+            const precautions = {
+                'No DR': [
+                    { icon: '🩺', text: 'Continue regular eye examinations (at least annually)', priority: 'routine' },
+                    { icon: '💊', text: 'Maintain good blood sugar control (HbA1c < 7%)', priority: 'routine' },
+                    { icon: '🏃', text: 'Stay physically active with regular exercise', priority: 'routine' },
+                    { icon: '🥗', text: 'Follow a balanced, diabetes-friendly diet', priority: 'routine' },
+                    { icon: '💧', text: 'Monitor and control blood pressure', priority: 'routine' },
+                    { icon: '🚭', text: 'Avoid smoking and limit alcohol consumption', priority: 'routine' }
+                ],
+                
+                'Mild': [
+                    { icon: '👨‍⚕️', text: 'Schedule comprehensive eye exam within 6-12 months', priority: 'important' },
+                    { icon: '📊', text: 'Work closely with your doctor to optimize blood sugar levels', priority: 'important' },
+                    { icon: '💉', text: 'Ensure consistent diabetes medication compliance', priority: 'important' },
+                    { icon: '🩸', text: 'Monitor blood pressure and cholesterol regularly', priority: 'important' },
+                    { icon: '👁️', text: 'Watch for vision changes (blurriness, floaters, dark spots)', priority: 'important' },
+                    { icon: '📱', text: 'Keep a log of blood sugar readings', priority: 'routine' }
+                ],
+                
+                'Moderate': [
+                    { icon: '🚨', text: 'See an ophthalmologist within 3-6 months', priority: 'urgent' },
+                    { icon: '💉', text: 'Strict blood glucose control is critical', priority: 'urgent' },
+                    { icon: '🩺', text: 'More frequent monitoring of overall health', priority: 'urgent' },
+                    { icon: '💊', text: 'Discuss medication adjustments with your doctor', priority: 'important' },
+                    { icon: '⚠️', text: 'Avoid activities that increase eye pressure (heavy lifting)', priority: 'important' },
+                    { icon: '📞', text: 'Report any sudden vision changes immediately', priority: 'urgent' }
+                ],
+                
+                'Severe': [
+                    { icon: '🆘', text: 'URGENT: Consult an ophthalmologist within 2-4 weeks', priority: 'critical' },
+                    { icon: '🏥', text: 'Consider laser treatment or other interventions', priority: 'critical' },
+                    { icon: '💉', text: 'Aggressive blood sugar management required', priority: 'critical' },
+                    { icon: '📋', text: 'May need anti-VEGF injections or other therapy', priority: 'urgent' },
+                    { icon: '👁️', text: 'Monitor vision daily for any changes', priority: 'urgent' },
+                    { icon: '🚫', text: 'Avoid strenuous activities until cleared by doctor', priority: 'important' }
+                ],
+                
+                'Proliferative DR': [
+                    { icon: '🚨', text: 'EMERGENCY: See retinal specialist IMMEDIATELY', priority: 'critical' },
+                    { icon: '⚕️', text: 'Likely need for laser surgery or vitrectomy', priority: 'critical' },
+                    { icon: '💉', text: 'May require immediate anti-VEGF injections', priority: 'critical' },
+                    { icon: '🩺', text: 'Intensive medical management required', priority: 'critical' },
+                    { icon: '👁️', text: 'Risk of vision loss - immediate action needed', priority: 'critical' },
+                    { icon: '📞', text: 'Keep emergency eye care contacts readily available', priority: 'urgent' }
+                ]
+            };
+
+            const container = document.getElementById('precautionsList');
+            container.innerHTML = '';
+
+            (precautions[riskLevel] || precautions['No DR']).forEach(precaution => {
+                const item = document.createElement('div');
+                item.className = `precaution-item ${precaution.priority}`;
+                item.innerHTML = `
+                    <span class="precaution-icon">${precaution.icon}</span>
+                    <span class="precaution-text">${precaution.text}</span>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        function displayNextSteps(riskLevel) {
+            const nextSteps = {
+                'No DR': [
+                    'Schedule your next routine eye exam in 12 months',
+                    'Continue your current diabetes management plan',
+                    'Maintain a healthy lifestyle with diet and exercise',
+                    'Keep all medical appointments and lab work up to date'
+                ],
+                
+                'Mild': [
+                    'Book an appointment with an ophthalmologist within 6-12 months',
+                    'Review your diabetes management plan with your primary care doctor',
+                    'Start a daily vision monitoring routine',
+                    'Consider joining a diabetes support group for additional resources'
+                ],
+                
+                'Moderate': [
+                    'Contact an ophthalmologist this week to schedule an exam',
+                    'Meet with your endocrinologist to adjust treatment if needed',
+                    'Begin more frequent blood sugar monitoring',
+                    'Educate yourself about diabetic retinopathy progression'
+                ],
+                
+                'Severe': [
+                    'Call a retinal specialist TODAY to schedule urgent appointment',
+                    'Prepare list of current medications for your doctor',
+                    'Arrange transportation for upcoming medical visits',
+                    'Inform family members about your condition and needs'
+                ],
+                
+                'Proliferative DR': [
+                    'SEEK IMMEDIATE MEDICAL ATTENTION - Call retinal specialist now',
+                    'Go to emergency eye care if you experience vision changes',
+                    'Prepare for possible surgical intervention',
+                    'Ensure you have support system in place for treatment and recovery'
+                ]
+            };
+
+            const container = document.getElementById('nextStepsList');
+            container.innerHTML = '';
+
+            (nextSteps[riskLevel] || nextSteps['No DR']).forEach((step, index) => {
+                const item = document.createElement('div');
+                item.className = 'next-step-item';
+                item.innerHTML = `
+                    <span class="step-number">${index + 1}</span>
+                    <span class="step-text">${step}</span>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', displayResults);
+
+        // Clear storage when leaving page
+        window.addEventListener('beforeunload', () => {
+            if (window.location.pathname === '/') {
+                sessionStorage.removeItem('analysisResult');
+            }
+        });
+    </script>
+</body>
+</html>

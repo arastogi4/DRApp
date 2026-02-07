@@ -49,110 +49,12 @@ async def startup_event():
 @app.get("/", response_class=HTMLResponse)
 async def home(request: Request):
     """Serve the main page"""
-    try:
-        return templates.TemplateResponse("index.html", {"request": request})
-    except:
-        # Fallback if template doesn't exist
-        return HTMLResponse("""
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <title>Ocular Risk Indicator</title>
-            <script src="https://cdn.tailwindcss.com"></script>
-        </head>
-        <body class="bg-gray-50">
-            <div class="container mx-auto max-w-2xl p-8">
-                <h1 class="text-4xl font-bold text-center mb-4">Ocular Risk Indicator</h1>
-                <p class="text-center text-gray-600 mb-8">Upload a face or eye image for DR risk assessment</p>
-                
-                <div class="bg-white rounded-lg shadow-lg p-6">
-                    <input type="file" id="imageInput" accept="image/*" 
-                           class="mb-4 block w-full text-sm text-gray-500
-                                  file:mr-4 file:py-2 file:px-4
-                                  file:rounded-full file:border-0
-                                  file:text-sm file:font-semibold
-                                  file:bg-blue-50 file:text-blue-700
-                                  hover:file:bg-blue-100"/>
-                    
-                    <button onclick="analyzeImage()" 
-                            class="w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700">
-                        Analyze Image
-                    </button>
-                    
-                    <div id="preview" class="mt-4"></div>
-                    <div id="result" class="mt-4"></div>
-                </div>
-                
-                <p class="text-xs text-gray-500 mt-4 text-center">
-                    ⚠️ This tool is for research purposes only and does not provide medical diagnosis.
-                </p>
-            </div>
-            
-            <script>
-                async function analyzeImage() {
-                    const input = document.getElementById('imageInput');
-                    const preview = document.getElementById('preview');
-                    const resultDiv = document.getElementById('result');
-                    
-                    if (!input.files.length) {
-                        alert('Please select an image first');
-                        return;
-                    }
-                    
-                    const file = input.files[0];
-                    const formData = new FormData();
-                    formData.append('file', file);
-                    
-                    // Show preview
-                    preview.innerHTML = `<img src="${URL.createObjectURL(file)}" class="max-w-full rounded-lg"/>`;
-                    resultDiv.innerHTML = '<p class="text-gray-500">Analyzing...</p>';
-                    
-                    try {
-                        const response = await fetch('/analyze', {
-                            method: 'POST',
-                            body: formData
-                        });
-                        
-                        const data = await response.json();
-                        
-                        const severityColors = {
-                            'No DR': 'green',
-                            'Mild': 'yellow',
-                            'Moderate': 'orange',
-                            'Severe': 'red',
-                            'Proliferative DR': 'red'
-                        };
-                        
-                        const color = severityColors[data.level] || 'gray';
-                        
-                        resultDiv.innerHTML = `
-                            <div class="bg-${color}-50 border border-${color}-300 rounded-lg p-4 mt-4">
-                                <h3 class="text-xl font-bold text-${color}-800">${data.level}</h3>
-                                <p class="text-${color}-700">Confidence: ${data.confidence}</p>
-                                <p class="text-sm text-${color}-600 mt-2">Eyes detected: ${data.eyes_detected}</p>
-                                
-                                <details class="mt-3">
-                                    <summary class="cursor-pointer text-sm font-medium">View all predictions</summary>
-                                    <ul class="mt-2 text-sm">
-                                        ${Object.entries(data.probabilities).map(([level, prob]) => 
-                                            `<li>${level}: ${prob}</li>`
-                                        ).join('')}
-                                    </ul>
-                                </details>
-                            </div>
-                        `;
-                    } catch (error) {
-                        resultDiv.innerHTML = `
-                            <div class="bg-red-50 border border-red-300 rounded-lg p-4">
-                                <p class="text-red-600">Error: ${error.message}</p>
-                            </div>
-                        `;
-                    }
-                }
-            </script>
-        </body>
-        </html>
-        """)
+    return templates.TemplateResponse("index.html", {"request": request})
+
+@app.get("/results.html", response_class=HTMLResponse)
+async def results_page(request: Request):
+    """Serve the results page"""
+    return templates.TemplateResponse("results.html", {"request": request})
 
 @app.post("/analyze")
 async def analyze(file: UploadFile = File(...)):
@@ -228,4 +130,3 @@ async def health_check():
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000)
-
